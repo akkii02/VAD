@@ -22,6 +22,7 @@ const els = {
   state: document.getElementById('state'),
   score: document.getElementById('score'),
   scoreBar: document.getElementById('scoreBar'),
+  instantRaw: document.getElementById('instantRaw'),
   rms: document.getElementById('rms'),
   rmsBar: document.getElementById('rmsBar'),
   snr: document.getElementById('snr'),
@@ -40,6 +41,7 @@ const els = {
   turns: document.getElementById('turns'),
   avgTurn: document.getElementById('avgTurn'),
   barges: document.getElementById('barges'),
+  falseStarts: document.getElementById('falseStarts'),
   farfrr: document.getElementById('farfrr'),
   sttStatus: document.getElementById('sttStatus'),
   sttLanguage: document.getElementById('sttLanguage'),
@@ -52,7 +54,23 @@ const els = {
   diagRecording: document.getElementById('diagRecording'),
   diagBarge: document.getElementById('diagBarge'),
   diagOverall: document.getElementById('diagOverall'),
-  logs: document.getElementById('logs')
+  logs: document.getElementById('logs'),
+  // Test suite elements
+  vuBar: document.getElementById('vuBar'),
+  micLevel: document.getElementById('micLevel'),
+  sileroBar: document.getElementById('sileroBar'),
+  sileroScore: document.getElementById('sileroScore'),
+  snrTestBar: document.getElementById('snrTestBar'),
+  snrValue: document.getElementById('snrValue'),
+  detectionOrb: document.getElementById('detectionOrb'),
+  detectionLabel: document.getElementById('detectionLabel'),
+  checkModel: document.getElementById('checkModel'),
+  checkMic: document.getElementById('checkMic'),
+  checkNoise: document.getElementById('checkNoise'),
+  checkSpeech: document.getElementById('checkSpeech'),
+  checkEnd: document.getElementById('checkEnd'),
+  checkAudio: document.getElementById('checkAudio'),
+  checkTranscript: document.getElementById('checkTranscript')
 };
 
 let ws;
@@ -63,7 +81,7 @@ let source;
 
 const modePresets = {
   fast: { speechThreshold: 0.42, silenceThreshold: 0.3, minSilenceMs: 520 },
-  balanced: { speechThreshold: 0.45, silenceThreshold: 0.3, minSilenceMs: 900 },
+  balanced: { speechThreshold: 0.45, silenceThreshold: 0.3, minSilenceMs: 700 },
   careful: { speechThreshold: 0.45, silenceThreshold: 0.3, minSilenceMs: 1000 },
   external: { speechThreshold: 0.55, silenceThreshold: 0.24, minSilenceMs: 900 }
 };
@@ -80,6 +98,19 @@ const diag = {
   lastStats: null
 };
 
+// Test suite state
+const tests = {
+  model: false,
+  mic: false,
+  noise: false,
+  speech: false,
+  end: false,
+  audio: false,
+  transcript: false,
+  micFrameCount: 0,
+  noiseFrameThreshold: 30 // Need 30 non-speech frames to consider noise calibrated
+};
+
 function log(type, message, details) {
   const row = document.createElement('div');
   row.className = 'log';
@@ -93,6 +124,20 @@ function setLight(element, status, text) {
   element.classList.remove('ok', 'warn', 'bad', 'idle');
   element.classList.add(status);
   element.querySelector('strong').textContent = text;
+}
+
+function setCheck(element, status) {
+  element.classList.remove('pass', 'fail');
+  const icon = element.querySelector('.checkIcon');
+  if (status === 'pass') {
+    element.classList.add('pass');
+    icon.textContent = '✅';
+  } else if (status === 'fail') {
+    element.classList.add('fail');
+    icon.textContent = '❌';
+  } else {
+    icon.textContent = '⏳';
+  }
 }
 
 function renderDiagnostics() {
@@ -120,6 +165,65 @@ function renderDiagnostics() {
   else if (diag.sawStart && diag.sawEnd && diag.recording) setLight(els.diagOverall, 'ok', 'good');
   else if (diag.sawStart && !diag.sawEnd) setLight(els.diagOverall, 'warn', 'testing');
   else setLight(els.diagOverall, 'idle', 'waiting');
+}
+
+function renderTestSuite(stats) {
+  if (!stats) return;
+
+  const rms = Number(stats.rms || 0);
+  const prob = Number(stats.probability || 0);
+  const instantRaw = Number(stats.instantRawProbability || stats.rawProbability || 0);
+  const snrDb = Number(stats.snrDb || 0);
+
+  // VU meter: convert RMS to dB-like scale for display
+  const rmsDb = rms > 0 ? 20 * Math.log10(rms) : -60;
+  const vuPct = Math.max(0, Math.min(100, ((rmsDb + 60) / 60) * 100));
+  els.vuBar.style.width = `${vuPct}%`;
+  els.micLevel.textContent = `${rmsDb.toFixed(1)} dB`;
+
+  // Silero score bar
+  els.sileroBar.style.width = `${Math.min(100, prob * 100)}%`;
+  els.sileroScore.textContent = prob.toFixed(3);
+
+  // SNR bar (map -10 to 30 dB range)
+  const snrPct = Math.max(0, Math.min(100, ((snrDb + 10) / 40) * 100));
+  els.snrTestBar.style.width = `${snrPct}%`;
+  els.snrValue.textContent = `${snrDb.toFixed(1)} dB`;
+
+  // Detection orb
+  const orb = els.detectionOrb;
+  orb.classList.remove('silence', 'speech', 'ending', 'suppressed');
+  if (stats.suppressed) {
+    orb.classList.add('suppressed');
+    els.detectionLabel.textContent = 'Suppressed';
+  } else if (stats.speaking && !stats.paused) {
+    orb.classList.add('speech');
+    els.detectionLabel.textContent = 'Speaking';
+  } else if (stats.paused) {
+    orb.classList.add('ending');
+    els.detectionLabel.textContent = 'Ending...';
+  } else {
+    orb.classList.add('silence');
+    els.detectionLabel.textContent = 'Silence';
+  }
+
+  // Test checklist updates
+  tests.micFrameCount++;
+
+  if (!tests.mic && rms > 0.0001) {
+    tests.mic = true;
+    setCheck(els.checkMic, 'pass');
+  }
+
+  if (!tests.noise && tests.micFrameCount > tests.noiseFrameThreshold && Number(stats.noise?.updatedFrames || 0) > 10) {
+    tests.noise = true;
+    setCheck(els.checkNoise, 'pass');
+  }
+
+  if (!tests.speech && stats.speaking) {
+    tests.speech = true;
+    setCheck(els.checkSpeech, 'pass');
+  }
 }
 
 function setConnected(on) {
@@ -153,6 +257,8 @@ function connect() {
     const msg = JSON.parse(event.data);
     if (msg.event === 'ready') {
       diag.model = Boolean(msg.modelAvailable);
+      tests.model = diag.model;
+      setCheck(els.checkModel, diag.model ? 'pass' : 'fail');
       log('READY', 'VAD ready', { modelAvailable: msg.modelAvailable, mode: msg.config?.mode });
       renderDiagnostics();
     }
@@ -161,6 +267,13 @@ function connect() {
       if (msg.type === 'speech_end') {
         diag.sawEnd = true;
         diag.lastEndReason = msg.details?.reason || '';
+        if (!tests.end) {
+          tests.end = true;
+          setCheck(els.checkEnd, 'pass');
+        }
+      }
+      if (msg.type === 'false_start') {
+        log(msg.type, msg.message, msg.details);
       }
       if (msg.type === 'barge_in') diag.barge = true;
       if (msg.type === 'stt_skip') renderTranscript({ status: msg.details?.reason || 'skipped', text: '-' });
@@ -179,7 +292,7 @@ async function startMic() {
   connect();
   resetDiagnosticsForRun();
   stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: els.noiseSuppression.checked, autoGainControl: false }
+    audio: { echoCancellation: true, noiseSuppression: els.noiseSuppression.checked, autoGainControl: true }
   });
   audioContext = new AudioContext({ latencyHint: 'interactive' });
   await audioContext.audioWorklet.addModule('/mic-worklet.js');
@@ -272,6 +385,19 @@ function resetDiagnosticsForRun() {
   diag.stuck = false;
   diag.lastEndReason = '';
   diag.lastStats = null;
+  tests.mic = false;
+  tests.noise = false;
+  tests.speech = false;
+  tests.end = false;
+  tests.audio = false;
+  tests.transcript = false;
+  tests.micFrameCount = 0;
+  setCheck(els.checkMic, 'pending');
+  setCheck(els.checkNoise, 'pending');
+  setCheck(els.checkSpeech, 'pending');
+  setCheck(els.checkEnd, 'pending');
+  setCheck(els.checkAudio, 'pending');
+  setCheck(els.checkTranscript, 'pending');
   renderTranscript({ status: 'waiting', text: '-', languageCode: '-' });
   renderDiagnostics();
 }
@@ -282,6 +408,7 @@ function renderStats(stats, metrics) {
   els.state.textContent = stats.state || 'SILENCE';
   els.score.textContent = fixed(stats.probability, 2);
   els.scoreBar.style.width = pct(stats.probability || 0, 1);
+  els.instantRaw.textContent = fixed(stats.instantRawProbability || stats.rawProbability, 4);
   els.rms.textContent = fixed(stats.rms, 4);
   els.rmsBar.style.width = pct(stats.rms || 0, 0.08);
   els.snr.textContent = `${fixed(stats.snrDb, 1)} dB`;
@@ -295,6 +422,8 @@ function renderStats(stats, metrics) {
   els.pauses.textContent = `${stats.pauseCount || 0} / ${stats.resumeCount || 0}`;
   els.density.textContent = fixed(stats.speechDensity, 2);
   els.quality.textContent = qualityVerdict(stats);
+
+  renderTestSuite(stats);
   renderDiagnostics();
   if (metrics) renderMetrics(metrics);
 }
@@ -304,6 +433,7 @@ function renderMetrics(metrics = {}) {
   els.turns.textContent = metrics.turns || 0;
   els.avgTurn.textContent = `${metrics.avgTurnMs || 0} ms`;
   els.barges.textContent = metrics.bargeIns || 0;
+  els.falseStarts.textContent = metrics.falseStarts || 0;
   const far = metrics.labels?.far;
   const frr = metrics.labels?.frr;
   els.farfrr.textContent = `${far == null ? '-' : fixed(far, 2)} / ${frr == null ? '-' : fixed(frr, 2)}`;
@@ -312,6 +442,10 @@ function renderMetrics(metrics = {}) {
 function renderAudio(base64) {
   if (!base64) return;
   diag.recording = true;
+  if (!tests.audio) {
+    tests.audio = true;
+    setCheck(els.checkAudio, 'pass');
+  }
   const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
   els.lastAudio.src = url;
@@ -324,8 +458,13 @@ function renderTranscript(transcript = {}) {
   els.sttStatus.textContent = status;
   els.sttLanguage.textContent = transcript.languageCode || transcript.language_code || '-';
   els.transcriptText.textContent = text || '-';
+  if (text && text !== '-' && !tests.transcript) {
+    tests.transcript = true;
+    setCheck(els.checkTranscript, 'pass');
+  }
 }
 
+// ── Event listeners ──
 els.connectBtn.addEventListener('click', connect);
 els.startBtn.addEventListener('click', startMic);
 els.stopBtn.addEventListener('click', stopMic);

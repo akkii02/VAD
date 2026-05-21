@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const path = require('path');
 function number(name, fallback) { const value = Number(process.env[name]); return Number.isFinite(value) ? value : fallback; }
 function bool(name, fallback = false) { const value = process.env[name]; return value === undefined ? fallback : /^true|1|yes$/i.test(String(value)); }
@@ -28,7 +28,7 @@ function buildConfig(overrides = {}) {
     minRms: number('VAD_MIN_RMS', 0.0018), minPeak: number('VAD_MIN_PEAK', 0.0055), energyStartRms: number('VAD_ENERGY_START_RMS', 0.018), energyKeepRms: number('VAD_ENERGY_KEEP_RMS', 0.008), energyStartPeak: number('VAD_ENERGY_START_PEAK', 0.045), energyKeepPeak: number('VAD_ENERGY_KEEP_PEAK', 0.022),
     energyStartProbabilityFloor: number('VAD_ENERGY_START_PROB_FLOOR', 0.02), energyKeepProbabilityFloor: number('VAD_ENERGY_KEEP_PROB_FLOOR', 0.03),
     externalEnergyStartScore: number('VAD_EXTERNAL_ENERGY_START_SCORE', 0.72), externalEnergyKeepScore: number('VAD_EXTERNAL_ENERGY_KEEP_SCORE', 0.38), externalEnergyStartRms: number('VAD_EXTERNAL_ENERGY_START_RMS', 0.012), externalEnergyKeepRms: number('VAD_EXTERNAL_ENERGY_KEEP_RMS', 0.0075), externalEnergyStartPeak: number('VAD_EXTERNAL_ENERGY_START_PEAK', 0.028), externalEnergyKeepPeak: number('VAD_EXTERNAL_ENERGY_KEEP_PEAK', 0.018), externalEnergyStartSnrDb: number('VAD_EXTERNAL_ENERGY_START_SNR_DB', 10), externalEnergyKeepSnrDb: number('VAD_EXTERNAL_ENERGY_KEEP_SNR_DB', 6),
-    snrThresholdDb: number('VAD_SNR_THRESHOLD_DB', 8), keepSnrDb: number('VAD_KEEP_SNR_DB', 4), noiseAlpha: number('VAD_NOISE_ALPHA', 0.985), noiseMultiplier: number('VAD_NOISE_MULTIPLIER', 3),
+    snrThresholdDb: number('VAD_SNR_THRESHOLD_DB', 8), keepSnrDb: number('VAD_KEEP_SNR_DB', 4), noiseAlpha: number('VAD_NOISE_ALPHA', 0.985), noiseAlphaUp: number('VAD_NOISE_ALPHA_UP', 0.92), noiseMultiplier: number('VAD_NOISE_MULTIPLIER', 3),
     bargeInThreshold: number('VAD_BARGE_IN_THRESHOLD', 0.65), bargeInRms: number('VAD_BARGE_IN_RMS', 0.05), bargeInPeak: number('VAD_BARGE_IN_PEAK', 0.14), bargeInSnrDb: number('VAD_BARGE_IN_SNR_DB', 10), bargeInOnsetMs: number('VAD_BARGE_IN_ONSET_MS', 150),
     ...overrides,
   };

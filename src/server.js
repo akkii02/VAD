@@ -49,6 +49,7 @@ function frameSummary(stats = {}, runtime = {}) {
     suppressed: Boolean(stats.suppressed),
     probability: round(stats.probability, 4),
     rawProbability: round(stats.rawProbability, 4),
+    instantRawProbability: round(stats.instantRawProbability, 4),
     energyProbability: round(stats.energyProbability, 4),
     rms: round(stats.rms, 5),
     peak: round(stats.peak, 5),

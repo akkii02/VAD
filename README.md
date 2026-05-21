@@ -1,0 +1,79 @@
+﻿# VAD Lab
+
+Standalone VAD-only test app built from the production VAD checklist and the existing Hindi voice AI project.
+
+## Includes
+
+- Browser mic capture with AudioWorklet
+- 16 kHz mono Float32 PCM frames, 512 samples per frame
+- Local Silero ONNX VAD
+- RMS, peak, ZCR, spectral centroid, spectral flatness, and band-energy features
+- Adaptive noise floor and SNR calculation
+- Rule-based background sound classification
+- Speech/silence state machine with onset, pause, resume, hangover, and max-turn logic
+- Pre-roll buffer and final speech WAV preview
+- Manual finalize on Stop Mic or the Finalize button
+- Optional ElevenLabs Scribe STT after accepted speech turns
+- Barge-in simulation while AI playback is toggled on
+- Browser noise suppression toggle and stricter external-audio guard
+- Live logs, JSONL event logs, frame stats, metrics, and manual FAR/FRR labels
+- Debug frame logs: sampled by default, or every frame when enabled
+- Fast, balanced, and careful tuning modes
+
+## Run
+
+```bash
+npm install
+npm start
+```
+
+On Windows PowerShell, if script execution blocks `npm`, use:
+
+```powershell
+npm.cmd install
+npm.cmd start
+```
+
+Open:
+
+```txt
+http://localhost:3200
+```
+
+For maximum debugging, enable the **Every frame** checkbox in the UI, or set:
+
+```env
+VAD_DEBUG_FRAME_LOG=true
+```
+
+This writes `frame` entries with speech score, raw Silero probability, RMS, SNR, background label/reason, suppression state, endpoint state, and pause/resume counters. With the checkbox off, the JSONL log still writes `frame_sample` entries based on `VAD_LOG_EVERY_N_FRAMES`.
+
+When external-audio guard is enabled, live near-field speech can also pass through a strict energy/SNR gate (`VAD_EXTERNAL_ENERGY_*`). This helps environments where Silero raw probability is low but the microphone signal has clear voice-level RMS, peak, and SNR.
+
+## Structure
+
+```txt
+src/server.js                  Web server and WebSocket runtime
+src/config.js                  Env config and product modes
+src/audio/audioUtils.js         PCM, RMS, SNR, WAV helpers
+src/audio/AudioBuffer.js        Pre-roll and speech buffer
+src/vad/SileroModel.js          ONNX model wrapper
+src/vad/FeatureExtractor.js     RMS, peak, ZCR, spectral features
+src/vad/NoiseFloorEstimator.js  Adaptive room noise model
+src/vad/BackgroundClassifier.js Rule-based noise classifier
+src/vad/VadStateMachine.js      Speech/silence state machine
+src/vad/BargeInDetector.js      Playback interruption detector
+src/vad/VadPipeline.js          Complete VAD fusion pipeline
+src/stt/ElevenLabsStt.js        Optional ElevenLabs transcription wrapper
+src/metrics/MetricsCollector.js Metrics and manual labels
+src/metrics/FileLogger.js       Persistent JSONL event logs
+public/index.html               Test UI
+public/app.js                   Browser client
+public/mic-worklet.js           Mic resampling/framing
+models/silero_vad.onnx          Local VAD model
+logs/vad-events-*.jsonl         Saved VAD event logs
+```
+
+By default this app can run as a VAD-only lab. If `ELEVENLABS_API_KEY` is set, accepted `speech_end` recordings are also sent to ElevenLabs Speech to Text and the transcript is shown in the UI.
+
+

@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Runtime output
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python/cache leftovers
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated audio and local model artifacts
+*.wav
+*.mp3
+*.pcm
+*.onnx.tmp
+models/
+python/
+
+# Build/cache directories
+dist/
+build/
+.cache/
+coverage/

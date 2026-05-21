@@ -1,0 +1,37 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VAD Lab</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar"><div><h1>VAD Lab</h1><p>Standalone acoustic VAD, noise floor, SNR, barge-in, logs, and evaluation.</p></div><div class="status"><span id="connDot" class="dot"></span><span id="connText">Disconnected</span></div></header>
+    <section class="toolbar"><button id="connectBtn">Connect</button><button id="startBtn" disabled>Start Mic</button><button id="stopBtn" disabled>Stop Mic</button><button id="finalizeBtn" disabled>Finalize</button><button id="resetBtn" disabled>Reset</button><label class="toggle"><input id="noiseSuppression" type="checkbox" checked /> Noise suppression</label><label class="toggle"><input id="externalAudioGuard" type="checkbox" /> External audio guard</label><label class="toggle"><input id="aiSpeaking" type="checkbox" /> AI speaking simulation</label><label class="toggle"><input id="emitFrames" type="checkbox" /> Every frame</label></section>
+    <section class="panel diagnostics">
+      <div class="panelTitle">Function Lights</div>
+      <div class="lights">
+        <div id="diagModel" class="light idle"><span></span><label>Model</label><strong>waiting</strong></div>
+        <div id="diagMic" class="light idle"><span></span><label>Mic</label><strong>off</strong></div>
+        <div id="diagSilence" class="light idle"><span></span><label>Silence</label><strong>waiting</strong></div>
+        <div id="diagStart" class="light idle"><span></span><label>Start</label><strong>waiting</strong></div>
+        <div id="diagEnd" class="light idle"><span></span><label>End</label><strong>waiting</strong></div>
+        <div id="diagRecording" class="light idle"><span></span><label>Recording</label><strong>waiting</strong></div>
+        <div id="diagBarge" class="light idle"><span></span><label>Barge</label><strong>off</strong></div>
+        <div id="diagOverall" class="light idle"><span></span><label>Overall</label><strong>waiting</strong></div>
+      </div>
+    </section>
+    <section class="grid">
+      <div class="panel meters"><div class="panelTitle">Live Signal</div><div class="metric"><span>State</span><strong id="state">SILENCE</strong></div><div class="metric"><span>Speech score</span><strong id="score">0.00</strong></div><div class="bar"><div id="scoreBar"></div></div><div class="metric"><span>RMS</span><strong id="rms">0.0000</strong></div><div class="bar"><div id="rmsBar"></div></div><div class="metric"><span>SNR</span><strong id="snr">0.0 dB</strong></div><div class="bar"><div id="snrBar"></div></div><div class="metric"><span>Noise floor</span><strong id="noise">0.0000</strong></div><div class="metric"><span>Background</span><strong id="bg">-</strong></div></div>
+      <div class="panel"><div class="panelTitle">Endpoint State</div><div class="metric"><span>Speech ms</span><strong id="speechMs">0</strong></div><div class="metric"><span>Silence ms</span><strong id="silenceMs">0</strong></div><div class="metric"><span>Target silence</span><strong id="targetMs">0</strong></div><div class="metric"><span>Buffered</span><strong id="bufferedMs">0</strong></div><div class="metric"><span>Pauses / resumes</span><strong id="pauses">0 / 0</strong></div><div class="metric"><span>Density</span><strong id="density">0.00</strong></div><div class="metric"><span>Verdict</span><strong id="quality">waiting</strong></div><audio id="lastAudio" controls></audio></div>
+      <div class="panel controls"><div class="panelTitle">Tuning</div><label>Mode <select id="mode"><option>fast</option><option selected>balanced</option><option>careful</option></select></label><label>Speech threshold <input id="speechThreshold" type="range" min="0.1" max="0.9" step="0.01" value="0.50" /><span id="speechThresholdVal">0.50</span></label><label>Silence threshold <input id="silenceThreshold" type="range" min="0.05" max="0.7" step="0.01" value="0.35" /><span id="silenceThresholdVal">0.35</span></label><label>Min silence ms <input id="minSilenceMs" type="range" min="250" max="1500" step="10" value="700" /><span id="minSilenceMsVal">700</span></label><label>Barge threshold <input id="bargeInThreshold" type="range" min="0.3" max="0.95" step="0.01" value="0.65" /><span id="bargeInThresholdVal">0.65</span></label></div>
+      <div class="panel metrics"><div class="panelTitle">Metrics</div><div class="metric"><span>Frames</span><strong id="frames">0</strong></div><div class="metric"><span>Turns</span><strong id="turns">0</strong></div><div class="metric"><span>Avg turn</span><strong id="avgTurn">0 ms</strong></div><div class="metric"><span>Barge-ins</span><strong id="barges">0</strong></div><div class="metric"><span>FAR / FRR</span><strong id="farfrr">- / -</strong></div><div class="labelBtns"><button data-label="tp">TP</button><button data-label="fp">FP</button><button data-label="tn">TN</button><button data-label="fn">FN</button></div></div>
+      <div class="panel transcriptPanel"><div class="panelTitle">Transcript</div><div class="metric"><span>Status</span><strong id="sttStatus">waiting</strong></div><div class="metric"><span>Language</span><strong id="sttLanguage">-</strong></div><div id="transcriptText" class="transcriptText">-</div></div>
+    </section>
+    <section class="panel logPanel"><div class="panelTitle">VAD Logs</div><div id="logs" class="logs"></div></section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

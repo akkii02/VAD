@@ -1,0 +1,9 @@
+﻿const { rmsPeak } = require('../audio/audioUtils');
+function zeroCrossingRate(frame) { let crossings = 0; let previous = frame[0] || 0; for (let i = 1; i < frame.length; i += 1) { const current = frame[i] || 0; if ((previous >= 0 && current < 0) || (previous < 0 && current >= 0)) crossings += 1; previous = current; } return crossings / Math.max(1, frame.length - 1); }
+function spectralSummary(frame, sampleRate) {
+  const n = frame.length; const maxBin = Math.floor(n / 2); let total = 0; let weighted = 0; let low = 0; let mid = 0; let high = 0; let logSum = 0; let bins = 0; const step = 4;
+  for (let k = 1; k < maxBin; k += step) { let real = 0; let imag = 0; for (let i = 0; i < n; i += 1) { const angle = (2 * Math.PI * k * i) / n; const window = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (n - 1)); const sample = frame[i] * window; real += sample * Math.cos(angle); imag -= sample * Math.sin(angle); } const power = real * real + imag * imag + 1e-12; const freq = (k * sampleRate) / n; total += power; weighted += freq * power; if (freq < 300) low += power; else if (freq < 3000) mid += power; else high += power; logSum += Math.log(power); bins += 1; }
+  const centroid = total > 0 ? weighted / total : 0; const geometric = Math.exp(logSum / Math.max(1, bins)); const arithmetic = total / Math.max(1, bins); const flatness = arithmetic > 0 ? geometric / arithmetic : 0; return { centroid, flatness, bands: { low, mid, high } };
+}
+class FeatureExtractor { constructor(config = {}) { this.sampleRate = config.sampleRate || 16000; } extract(frame) { const energy = rmsPeak(frame); const zcr = zeroCrossingRate(frame); const spectral = spectralSummary(frame, this.sampleRate); return { ...energy, zcr, spectralCentroid: spectral.centroid, spectralFlatness: spectral.flatness, bandEnergy: spectral.bands }; } }
+module.exports = FeatureExtractor;

@@ -1,0 +1,7 @@
+﻿const { snrDb } = require('../audio/audioUtils');
+class NoiseFloorEstimator {
+  constructor(config = {}) { this.alpha = config.noiseAlpha || 0.985; this.noiseMultiplier = config.noiseMultiplier || 3; this.minRms = config.minRms || 0.0018; this.minPeak = config.minPeak || 0.0055; this.energyStartRms = config.energyStartRms || 0.018; this.energyKeepRms = config.energyKeepRms || 0.008; this.energyStartPeak = config.energyStartPeak || 0.045; this.energyKeepPeak = config.energyKeepPeak || 0.022; this.reset(); }
+  reset() { this.rms = this.minRms; this.peak = this.minPeak; this.updatedFrames = 0; }
+  observe(features, canUpdate) { if (canUpdate) { this.rms = this.alpha * this.rms + (1 - this.alpha) * Math.max(this.minRms, features.rms); this.peak = this.alpha * this.peak + (1 - this.alpha) * Math.max(this.minPeak, features.peak); this.updatedFrames += 1; } const dynamicStartRms = Math.max(this.energyStartRms, this.rms * this.noiseMultiplier); const dynamicKeepRms = Math.max(this.energyKeepRms, this.rms * Math.max(1.5, this.noiseMultiplier * 0.65)); const dynamicStartPeak = Math.max(this.energyStartPeak, this.peak * this.noiseMultiplier); const dynamicKeepPeak = Math.max(this.energyKeepPeak, this.peak * Math.max(1.5, this.noiseMultiplier * 0.65)); return { rms: this.rms, peak: this.peak, snrDb: snrDb(features.rms, this.rms), dynamicStartRms, dynamicKeepRms, dynamicStartPeak, dynamicKeepPeak, updatedFrames: this.updatedFrames }; }
+}
+module.exports = NoiseFloorEstimator;

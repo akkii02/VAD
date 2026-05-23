@@ -280,6 +280,7 @@ function connect() {
     }
     if (msg.event === 'vad_frame') renderStats(msg.stats, msg.metrics);
     if (msg.event === 'metrics') renderMetrics(msg.metrics);
+    if (msg.event === 'audio_turn_ready') log('AUDIO', 'turn ready for STT provider', msg.turn);
     if (msg.event === 'speech_audio') renderAudio(msg.wavBase64);
     if (msg.event === 'stt_result') renderTranscript(msg.transcript);
     if (msg.event === 'conversation_turn') log('TURN', msg.turn?.text || 'conversation turn ready', msg.turn);

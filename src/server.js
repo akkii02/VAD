@@ -94,6 +94,35 @@ async function postConversationTurn(turn, webhookUrl) {
   if (!response.ok) throw new Error(`Conversation webhook failed: ${response.status} ${response.statusText}`);
 }
 
+function buildAudioTurn(id, event, wav, sampleRate) {
+  return {
+    id,
+    type: 'audio_turn',
+    source: 'acoustic_vad',
+    vad: {
+      reason: event.meta.reason,
+      speechMs: event.meta.speechMs,
+      silenceMs: event.meta.silenceMs,
+      bufferedMs: event.meta.bufferedMs,
+      targetSilenceMs: event.meta.targetSilenceMs,
+      speechDensity: event.meta.speechDensity,
+      pauseCount: event.meta.pauseCount,
+      resumeCount: event.meta.resumeCount,
+      normalTurn: Boolean(event.meta.normalTurn),
+      guardedEnergyTurn: Boolean(event.meta.guardedEnergyTurn),
+      choppy: Boolean(event.meta.choppy)
+    },
+    audio: {
+      format: 'wav',
+      sampleRate,
+      samples: event.audio.length,
+      wavBytes: wav.length,
+      durationMs: event.meta.bufferedMs
+    },
+    createdAt: new Date().toISOString()
+  };
+}
+
 wss.on('connection', async (ws) => {
   let sessionConfig = { ...config };
   const vad = new VadPipeline(sessionConfig);
@@ -124,16 +153,16 @@ wss.on('connection', async (ws) => {
     metrics: metrics.snapshot()
   });
 
-  async function transcribeSpeech(event, wav) {
+  async function transcribeAudioTurn(audioTurn, wav) {
     try {
       logLine(ws, metrics, 'stt_start', 'Sending accepted speech to ElevenLabs STT', {
         model: sessionConfig.elevenLabsSttModel,
         wavBytes: wav.length,
-        speechMs: event.meta.speechMs,
-        bufferedMs: event.meta.bufferedMs
+        audioTurnId: audioTurn.id,
+        speechMs: audioTurn.vad.speechMs,
+        bufferedMs: audioTurn.vad.bufferedMs
       });
-      const turnId = `turn-${Date.now()}`;
-      const transcript = await stt.transcribeWav(wav, `${turnId}.wav`);
+      const transcript = await stt.transcribeWav(wav, `${audioTurn.id}.wav`);
       if (transcript.skipped) {
         logLine(ws, metrics, 'stt_skip', 'ElevenLabs STT skipped', transcript);
         return;
@@ -146,8 +175,9 @@ wss.on('connection', async (ws) => {
         languageProbability: transcript.language_probability,
         words: Array.isArray(transcript.words) ? transcript.words.length : 0,
         transcriptionId: transcript.transcription_id,
-        speechMs: event.meta.speechMs,
-        bufferedMs: event.meta.bufferedMs
+        audioTurnId: audioTurn.id,
+        speechMs: audioTurn.vad.speechMs,
+        bufferedMs: audioTurn.vad.bufferedMs
       };
       logLine(ws, metrics, 'stt_done', 'ElevenLabs STT completed', {
         textLength: text.length,
@@ -160,25 +190,26 @@ wss.on('connection', async (ws) => {
       safeSend(ws, { event: 'stt_result', transcript: details });
       if (text) {
         const turn = {
-          id: turnId,
+          id: `conversation-${audioTurn.id}`,
           type: 'conversation_turn',
           role: 'user',
+          audioTurnId: audioTurn.id,
           text,
           languageCode: details.languageCode,
           languageProbability: details.languageProbability,
           transcriptionId: details.transcriptionId,
           vad: {
-            speechMs: event.meta.speechMs,
-            silenceMs: event.meta.silenceMs,
-            bufferedMs: event.meta.bufferedMs,
-            speechDensity: event.meta.speechDensity,
-            guardedEnergyTurn: Boolean(event.meta.guardedEnergyTurn),
-            normalTurn: Boolean(event.meta.normalTurn)
+            speechMs: audioTurn.vad.speechMs,
+            silenceMs: audioTurn.vad.silenceMs,
+            bufferedMs: audioTurn.vad.bufferedMs,
+            speechDensity: audioTurn.vad.speechDensity,
+            guardedEnergyTurn: audioTurn.vad.guardedEnergyTurn,
+            normalTurn: audioTurn.vad.normalTurn
           },
           audio: {
             wavBytes: wav.length,
             sampleRate: sessionConfig.sampleRate,
-            durationMs: event.meta.bufferedMs
+            durationMs: audioTurn.vad.bufferedMs
           },
           createdAt: new Date().toISOString()
         };
@@ -198,7 +229,7 @@ wss.on('connection', async (ws) => {
         }
       }
     } catch (error) {
-      logLine(ws, metrics, 'stt_error', error.message, { speechMs: event.meta.speechMs, bufferedMs: event.meta.bufferedMs });
+      logLine(ws, metrics, 'stt_error', error.message, { audioTurnId: audioTurn.id, speechMs: audioTurn.vad.speechMs, bufferedMs: audioTurn.vad.bufferedMs });
     }
   }
 
@@ -206,20 +237,35 @@ wss.on('connection', async (ws) => {
     lastSpeechAudio = event.audio;
     metrics.turn(event.meta);
     const wav = wavBuffer(event.audio, sessionConfig.sampleRate);
+    const audioTurn = buildAudioTurn(`audio-${Date.now()}`, event, wav, sessionConfig.sampleRate);
     logLine(ws, metrics, 'speech_end', 'Speech ended', event.meta);
-    logLine(ws, metrics, 'speech_audio_ready', 'Final WAV prepared for playback and STT', {
+    logLine(ws, metrics, 'audio_turn_ready', 'Acoustic VAD audio turn ready', {
+      id: audioTurn.id,
+      wavBytes: wav.length,
+      samples: event.audio.length,
+      sampleRate: sessionConfig.sampleRate,
+      durationMs: event.meta.bufferedMs
+    });
+    logLine(ws, metrics, 'speech_audio_ready', 'Final WAV prepared for preview', {
+      id: audioTurn.id,
       wavBytes: wav.length,
       samples: event.audio.length,
       sampleRate: sessionConfig.sampleRate,
       durationMs: event.meta.bufferedMs
     });
     safeSend(ws, {
+      event: 'audio_turn_ready',
+      turn: audioTurn,
+      wavBase64: wav.toString('base64')
+    });
+    safeSend(ws, {
       event: 'speech_audio',
+      audioTurnId: audioTurn.id,
       durationMs: event.meta.bufferedMs,
       wavBase64: wav.toString('base64')
     });
     safeSend(ws, { event: 'metrics', metrics: metrics.snapshot() });
-    transcribeSpeech(event, wav);
+    transcribeAudioTurn(audioTurn, wav);
   }
 
   function emitFalseStart(event) {

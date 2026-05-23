@@ -55,10 +55,27 @@ When external-audio guard is enabled, live near-field speech can also pass throu
 Use **careful** mode with external-audio guard for conversational testing. Accepted speech turns produce:
 
 - `speech_audio`: the final WAV preview
+- `audio_turn_ready`: provider-neutral WAV audio plus VAD metadata
 - `stt_result`: the raw STT result for the UI
 - `conversation_turn`: a clean user-turn payload for an LLM pipeline
 
+The VAD core stops at `audio_turn_ready`. The current ElevenLabs code is only an STT adapter used for testing; another STT provider can consume the same audio turn without changing acoustic VAD logic.
+
 Example WebSocket payload:
+
+```json
+{
+  "event": "audio_turn_ready",
+  "turn": {
+    "id": "audio-1779555421007",
+    "type": "audio_turn",
+    "source": "acoustic_vad",
+    "vad": { "speechMs": 1824, "bufferedMs": 4192, "speechDensity": 0.43 },
+    "audio": { "format": "wav", "sampleRate": 16000, "durationMs": 4192 }
+  },
+  "wavBase64": "..."
+}
+```
 
 ```json
 {
@@ -66,6 +83,7 @@ Example WebSocket payload:
   "turn": {
     "type": "conversation_turn",
     "role": "user",
+    "audioTurnId": "audio-1779555421007",
     "text": "मुझे LLM और Deep Learning के बारे में बता सकते हो?",
     "languageCode": "hin",
     "vad": { "speechMs": 1824, "bufferedMs": 4192 },

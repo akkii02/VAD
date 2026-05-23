@@ -34,6 +34,13 @@ const SHORT_ALLOWLIST = new Set([
   'wow'
 ]);
 
+function removeBracketLabels(text) {
+  return String(text || '')
+    .replace(/\s*\[[^\]]+\]\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function normalizeText(text) {
   return String(text || '')
     .toLowerCase()
@@ -59,35 +66,40 @@ function isFillerOnly(text) {
 
 function shouldAcceptConversationTurn(transcript = {}, audioTurn = {}) {
   const text = String(transcript.text || '').trim();
-  const normalized = normalizeText(text);
+  const cleanedText = removeBracketLabels(text);
+  const normalized = normalizeText(cleanedText);
   const confidence = Number(transcript.language_probability);
   const languageProbability = Number.isFinite(confidence) ? confidence : null;
   const words = Array.isArray(transcript.words) && transcript.words.length
     ? transcript.words.length
-    : textWords(text).length;
+    : textWords(cleanedText).length;
   const speechMs = Number(audioTurn.vad?.speechMs || 0);
 
   if (!text) {
-    return { accepted: false, reason: 'empty_text', words, languageProbability };
+    return { accepted: false, reason: 'empty_text', cleanedText, words, languageProbability };
   }
 
   if (isBracketLabel(text)) {
-    return { accepted: false, reason: 'stt_bracket_label', words, languageProbability };
+    return { accepted: false, reason: 'stt_bracket_label', cleanedText, words, languageProbability };
   }
 
-  if (isFillerOnly(text)) {
-    return { accepted: false, reason: 'filler_only', words, languageProbability };
+  if (!cleanedText) {
+    return { accepted: false, reason: 'empty_after_cleanup', cleanedText, words, languageProbability };
+  }
+
+  if (isFillerOnly(cleanedText)) {
+    return { accepted: false, reason: 'filler_only', cleanedText, words, languageProbability };
   }
 
   if (words <= 1 && languageProbability !== null && languageProbability < 0.25 && !SHORT_ALLOWLIST.has(normalized)) {
-    return { accepted: false, reason: 'low_confidence_short_turn', words, languageProbability };
+    return { accepted: false, reason: 'low_confidence_short_turn', cleanedText, words, languageProbability };
   }
 
   if (words <= 1 && speechMs < 300 && !SHORT_ALLOWLIST.has(normalized)) {
-    return { accepted: false, reason: 'too_short_uncertain_turn', words, languageProbability };
+    return { accepted: false, reason: 'too_short_uncertain_turn', cleanedText, words, languageProbability };
   }
 
-  return { accepted: true, reason: 'accepted', words, languageProbability };
+  return { accepted: true, reason: 'accepted', cleanedText, words, languageProbability };
 }
 
-module.exports = { shouldAcceptConversationTurn, normalizeText };
+module.exports = { shouldAcceptConversationTurn, normalizeText, removeBracketLabels };

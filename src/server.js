@@ -204,13 +204,14 @@ wss.on('connection', async (ws) => {
           safeSend(ws, { event: 'conversation_turn_rejected', rejection });
           return;
         }
+        const turnText = turnFilter.cleanedText || text;
 
         const turn = {
           id: `conversation-${audioTurn.id}`,
           type: 'conversation_turn',
           role: 'user',
           audioTurnId: audioTurn.id,
-          text,
+          text: turnText,
           languageCode: details.languageCode,
           languageProbability: details.languageProbability,
           transcriptionId: details.transcriptionId,
@@ -232,7 +233,8 @@ wss.on('connection', async (ws) => {
         safeSend(ws, { event: 'conversation_turn', turn });
         logLine(ws, metrics, 'conversation_turn', 'User turn ready for LLM handoff', {
           id: turn.id,
-          text,
+          text: turnText,
+          rawText: turnText === text ? undefined : text,
           languageCode: turn.languageCode,
           speechMs: turn.vad.speechMs,
           bufferedMs: turn.vad.bufferedMs

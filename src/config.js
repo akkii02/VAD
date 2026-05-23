@@ -7,7 +7,7 @@ function modeConfig(mode) {
   const modes = {
     fast: { speechThreshold: 0.42, silenceThreshold: 0.3, onsetMs: 160, minSilenceMs: 520, maxSilenceMs: 950, shortCommandSilenceMs: 450, longTurnSilenceMs: 820, slowSpeakerSilenceMs: 1150 },
     balanced: { speechThreshold: 0.45, silenceThreshold: 0.3, onsetMs: 200, minSilenceMs: 900, maxSilenceMs: 1400, shortCommandSilenceMs: 1000, longTurnSilenceMs: 1150, slowSpeakerSilenceMs: 1500 },
-    careful: { speechThreshold: 0.45, silenceThreshold: 0.3, onsetMs: 260, minSilenceMs: 1000, maxSilenceMs: 1700, shortCommandSilenceMs: 1100, longTurnSilenceMs: 1350, slowSpeakerSilenceMs: 1700 },
+    careful: { speechThreshold: 0.45, silenceThreshold: 0.3, onsetMs: 260, minSilenceMs: 1150, maxSilenceMs: 1900, shortCommandSilenceMs: 1200, longTurnSilenceMs: 1650, slowSpeakerSilenceMs: 2000 },
   };
   return { name: modes[normalized] ? normalized : 'balanced', ...(modes[normalized] || modes.balanced) };
 }
@@ -19,7 +19,7 @@ function buildConfig(overrides = {}) {
   return {
     port: number('PORT', 3200), modelPath: path.resolve(process.cwd(), process.env.VAD_MODEL_PATH || 'models/silero_vad.onnx'), mode: mode.name,
     emitEveryFrame: bool('VAD_EMIT_EVERY_FRAME', false), debugFrameLog: bool('VAD_DEBUG_FRAME_LOG', false), externalAudioGuard: bool('VAD_EXTERNAL_AUDIO_GUARD', true), logEveryNFrames: Math.max(1, number('VAD_LOG_EVERY_N_FRAMES', 3)), sampleRate, frameSize, frameMs,
-    elevenLabsSttEnabled: bool('ELEVENLABS_STT_ENABLED', true), elevenLabsSttModel: process.env.ELEVENLABS_STT_MODEL || 'scribe_v2',
+    elevenLabsSttEnabled: bool('ELEVENLABS_STT_ENABLED', true), elevenLabsSttModel: process.env.ELEVENLABS_STT_MODEL || 'scribe_v2', conversationWebhookUrl: process.env.CONVERSATION_WEBHOOK_URL || '',
     preRollMs: number('VAD_PRE_ROLL_MS', 300), postRollMs: number('VAD_POST_ROLL_MS', 160), maxTurnMs: number('VAD_MAX_TURN_MS', 15000),
     speechThreshold: number('VAD_SPEECH_THRESHOLD', mode.speechThreshold), silenceThreshold: number('VAD_SILENCE_THRESHOLD', mode.silenceThreshold), onsetMs: number('VAD_ONSET_MS', mode.onsetMs),
     pauseCandidateMs: number('VAD_PAUSE_CANDIDATE_MS', 400), resumeMs: number('VAD_RESUME_MS', 220), minSilenceMs: number('VAD_MIN_SILENCE_MS', mode.minSilenceMs), maxSilenceMs: number('VAD_MAX_SILENCE_MS', mode.maxSilenceMs),

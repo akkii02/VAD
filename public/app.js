@@ -82,8 +82,8 @@ let source;
 const modePresets = {
   fast: { speechThreshold: 0.42, silenceThreshold: 0.3, minSilenceMs: 520 },
   balanced: { speechThreshold: 0.45, silenceThreshold: 0.3, minSilenceMs: 700 },
-  careful: { speechThreshold: 0.45, silenceThreshold: 0.3, minSilenceMs: 1000 },
-  external: { speechThreshold: 0.55, silenceThreshold: 0.24, minSilenceMs: 900 }
+  careful: { speechThreshold: 0.45, silenceThreshold: 0.3, minSilenceMs: 1150 },
+  external: { speechThreshold: 0.55, silenceThreshold: 0.24, minSilenceMs: 1150 }
 };
 
 const diag = {
@@ -272,9 +272,6 @@ function connect() {
           setCheck(els.checkEnd, 'pass');
         }
       }
-      if (msg.type === 'false_start') {
-        log(msg.type, msg.message, msg.details);
-      }
       if (msg.type === 'barge_in') diag.barge = true;
       if (msg.type === 'stt_skip') renderTranscript({ status: msg.details?.reason || 'skipped', text: '-' });
       if (msg.type === 'stt_error') renderTranscript({ status: 'error', text: msg.message });
@@ -285,6 +282,7 @@ function connect() {
     if (msg.event === 'metrics') renderMetrics(msg.metrics);
     if (msg.event === 'speech_audio') renderAudio(msg.wavBase64);
     if (msg.event === 'stt_result') renderTranscript(msg.transcript);
+    if (msg.event === 'conversation_turn') log('TURN', msg.turn?.text || 'conversation turn ready', msg.turn);
   };
 }
 

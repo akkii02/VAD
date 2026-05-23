@@ -50,6 +50,32 @@ This writes `frame` entries with speech score, raw Silero probability, RMS, SNR,
 
 When external-audio guard is enabled, live near-field speech can also pass through a strict energy/SNR gate (`VAD_EXTERNAL_ENERGY_*`). This helps environments where Silero raw probability is low but the microphone signal has clear voice-level RMS, peak, and SNR.
 
+## Conversational AI handoff
+
+Use **careful** mode with external-audio guard for conversational testing. Accepted speech turns produce:
+
+- `speech_audio`: the final WAV preview
+- `stt_result`: the raw STT result for the UI
+- `conversation_turn`: a clean user-turn payload for an LLM pipeline
+
+Example WebSocket payload:
+
+```json
+{
+  "event": "conversation_turn",
+  "turn": {
+    "type": "conversation_turn",
+    "role": "user",
+    "text": "मुझे LLM और Deep Learning के बारे में बता सकते हो?",
+    "languageCode": "hin",
+    "vad": { "speechMs": 1824, "bufferedMs": 4192 },
+    "audio": { "sampleRate": 16000, "durationMs": 4192 }
+  }
+}
+```
+
+Set `CONVERSATION_WEBHOOK_URL=http://localhost:<your-ai-server>/turn` to also POST each final user turn to another local service.
+
 ## Structure
 
 ```txt

@@ -27,7 +27,7 @@
       <button id="finalizeBtn" disabled>Finalize</button>
       <button id="resetBtn" disabled>Reset</button>
       <label class="toggle"><input id="noiseSuppression" type="checkbox" checked /> Noise suppression</label>
-      <label class="toggle"><input id="externalAudioGuard" type="checkbox" /> External audio guard</label>
+      <label class="toggle"><input id="externalAudioGuard" type="checkbox" checked /> External audio guard</label>
       <label class="toggle"><input id="aiSpeaking" type="checkbox" /> AI speaking simulation</label>
       <label class="toggle"><input id="emitFrames" type="checkbox" /> Every frame</label>
     </section>
@@ -114,10 +114,10 @@
 
       <div class="panel controls">
         <div class="panelTitle">Tuning</div>
-        <label>Mode <select id="mode"><option>fast</option><option selected>balanced</option><option>careful</option></select></label>
-        <label>Speech threshold <input id="speechThreshold" type="range" min="0.1" max="0.9" step="0.01" value="0.45" /><span id="speechThresholdVal">0.45</span></label>
-        <label>Silence threshold <input id="silenceThreshold" type="range" min="0.05" max="0.7" step="0.01" value="0.30" /><span id="silenceThresholdVal">0.30</span></label>
-        <label>Min silence ms <input id="minSilenceMs" type="range" min="250" max="1500" step="10" value="700" /><span id="minSilenceMsVal">700</span></label>
+        <label>Mode <select id="mode"><option>fast</option><option>balanced</option><option selected>careful</option></select></label>
+        <label>Speech threshold <input id="speechThreshold" type="range" min="0.1" max="0.9" step="0.01" value="0.55" /><span id="speechThresholdVal">0.55</span></label>
+        <label>Silence threshold <input id="silenceThreshold" type="range" min="0.05" max="0.7" step="0.01" value="0.24" /><span id="silenceThresholdVal">0.24</span></label>
+        <label>Min silence ms <input id="minSilenceMs" type="range" min="250" max="1900" step="10" value="1150" /><span id="minSilenceMsVal">1150</span></label>
         <label>Barge threshold <input id="bargeInThreshold" type="range" min="0.3" max="0.95" step="0.01" value="0.65" /><span id="bargeInThresholdVal">0.65</span></label>
       </div>
 

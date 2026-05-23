@@ -84,6 +84,16 @@ function logFrame(ws, metrics, stats, runtime = {}, everyFrame = false) {
   else fileLogger.write(type, message, details);
 }
 
+async function postConversationTurn(turn, webhookUrl) {
+  if (!webhookUrl) return;
+  const response = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(turn)
+  });
+  if (!response.ok) throw new Error(`Conversation webhook failed: ${response.status} ${response.statusText}`);
+}
+
 wss.on('connection', async (ws) => {
   let sessionConfig = { ...config };
   const vad = new VadPipeline(sessionConfig);
@@ -122,7 +132,8 @@ wss.on('connection', async (ws) => {
         speechMs: event.meta.speechMs,
         bufferedMs: event.meta.bufferedMs
       });
-      const transcript = await stt.transcribeWav(wav, `vad-turn-${Date.now()}.wav`);
+      const turnId = `turn-${Date.now()}`;
+      const transcript = await stt.transcribeWav(wav, `${turnId}.wav`);
       if (transcript.skipped) {
         logLine(ws, metrics, 'stt_skip', 'ElevenLabs STT skipped', transcript);
         return;
@@ -147,6 +158,45 @@ wss.on('connection', async (ws) => {
       });
       logLine(ws, metrics, text ? 'transcript' : 'empty_transcript', text || 'No speech text returned', details);
       safeSend(ws, { event: 'stt_result', transcript: details });
+      if (text) {
+        const turn = {
+          id: turnId,
+          type: 'conversation_turn',
+          role: 'user',
+          text,
+          languageCode: details.languageCode,
+          languageProbability: details.languageProbability,
+          transcriptionId: details.transcriptionId,
+          vad: {
+            speechMs: event.meta.speechMs,
+            silenceMs: event.meta.silenceMs,
+            bufferedMs: event.meta.bufferedMs,
+            speechDensity: event.meta.speechDensity,
+            guardedEnergyTurn: Boolean(event.meta.guardedEnergyTurn),
+            normalTurn: Boolean(event.meta.normalTurn)
+          },
+          audio: {
+            wavBytes: wav.length,
+            sampleRate: sessionConfig.sampleRate,
+            durationMs: event.meta.bufferedMs
+          },
+          createdAt: new Date().toISOString()
+        };
+        safeSend(ws, { event: 'conversation_turn', turn });
+        logLine(ws, metrics, 'conversation_turn', 'User turn ready for LLM handoff', {
+          id: turn.id,
+          text,
+          languageCode: turn.languageCode,
+          speechMs: turn.vad.speechMs,
+          bufferedMs: turn.vad.bufferedMs
+        });
+        try {
+          await postConversationTurn(turn, sessionConfig.conversationWebhookUrl);
+          if (sessionConfig.conversationWebhookUrl) logLine(ws, metrics, 'conversation_webhook', 'Conversation turn delivered', { id: turn.id });
+        } catch (error) {
+          logLine(ws, metrics, 'conversation_webhook_error', error.message, { id: turn.id });
+        }
+      }
     } catch (error) {
       logLine(ws, metrics, 'stt_error', error.message, { speechMs: event.meta.speechMs, bufferedMs: event.meta.bufferedMs });
     }

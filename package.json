@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node src/server.js",
-    "check": "node --check src/server.js && node --check src/vad/VadPipeline.js && node --check src/vad/SileroModel.js && node --check src/vad/VadStateMachine.js && node --check src/vad/FeatureExtractor.js && node --check src/vad/BackgroundClassifier.js && node --check src/vad/NoiseFloorEstimator.js && node --check src/vad/BargeInDetector.js && node --check src/audio/AudioBuffer.js && node --check src/audio/audioUtils.js && node --check src/metrics/MetricsCollector.js && node --check src/metrics/FileLogger.js && node --check public/app.js"
+    "check": "node --check src/server.js && node --check src/conversation/TurnFilter.js && node --check src/vad/VadPipeline.js && node --check src/vad/SileroModel.js && node --check src/vad/VadStateMachine.js && node --check src/vad/FeatureExtractor.js && node --check src/vad/BackgroundClassifier.js && node --check src/vad/NoiseFloorEstimator.js && node --check src/vad/BargeInDetector.js && node --check src/audio/AudioBuffer.js && node --check src/audio/audioUtils.js && node --check src/metrics/MetricsCollector.js && node --check src/metrics/FileLogger.js && node --check public/app.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

@@ -59,6 +59,8 @@ Use **careful** mode with external-audio guard for conversational testing. Accep
 - `stt_result`: the raw STT result for the UI
 - `conversation_turn`: a clean user-turn payload for an LLM pipeline
 
+After STT, a provider-neutral turn filter rejects obvious non-user turns before LLM handoff, while still showing the raw `stt_result` for debugging. It drops empty transcripts, bracket labels such as `[background noise]`, filler-only turns such as `um`/`hmm`, and very low-confidence one-word outputs unless they are common short commands like `hello`, `yes`, `no`, or `stop`. Rejections emit `conversation_turn_rejected` in the UI/logs.
+
 The VAD core stops at `audio_turn_ready`. The current ElevenLabs code is only an STT adapter used for testing; another STT provider can consume the same audio turn without changing acoustic VAD logic.
 
 Example WebSocket payload:

@@ -8,6 +8,7 @@ const VadPipeline = require('./vad/VadPipeline');
 const MetricsCollector = require('./metrics/MetricsCollector');
 const FileLogger = require('./metrics/FileLogger');
 const ElevenLabsStt = require('./stt/ElevenLabsStt');
+const { shouldAcceptConversationTurn } = require('./conversation/TurnFilter');
 
 const config = buildConfig();
 const fileLogger = new FileLogger(path.join(__dirname, '..', 'logs'));
@@ -189,6 +190,21 @@ wss.on('connection', async (ws) => {
       logLine(ws, metrics, text ? 'transcript' : 'empty_transcript', text || 'No speech text returned', details);
       safeSend(ws, { event: 'stt_result', transcript: details });
       if (text) {
+        const turnFilter = shouldAcceptConversationTurn(transcript, audioTurn);
+        if (!turnFilter.accepted) {
+          const rejection = {
+            audioTurnId: audioTurn.id,
+            text,
+            languageCode: details.languageCode,
+            languageProbability: details.languageProbability,
+            transcriptionId: details.transcriptionId,
+            filter: turnFilter
+          };
+          logLine(ws, metrics, 'conversation_turn_rejected', 'Transcript rejected before LLM handoff', rejection);
+          safeSend(ws, { event: 'conversation_turn_rejected', rejection });
+          return;
+        }
+
         const turn = {
           id: `conversation-${audioTurn.id}`,
           type: 'conversation_turn',

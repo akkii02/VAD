@@ -283,6 +283,7 @@ function connect() {
     if (msg.event === 'audio_turn_ready') log('AUDIO', 'turn ready for STT provider', msg.turn);
     if (msg.event === 'speech_audio') renderAudio(msg.wavBase64);
     if (msg.event === 'stt_result') renderTranscript(msg.transcript);
+    if (msg.event === 'conversation_turn_rejected') log('TURN FILTER', msg.rejection?.filter?.reason || 'conversation turn rejected', msg.rejection);
     if (msg.event === 'conversation_turn') log('TURN', msg.turn?.text || 'conversation turn ready', msg.turn);
   };
 }

@@ -14,6 +14,7 @@ Standalone VAD-only test app built from the production VAD checklist and the exi
 - Pre-roll buffer and final speech WAV preview
 - Manual finalize on Stop Mic or the Finalize button
 - Optional ElevenLabs Scribe STT after accepted speech turns
+- Streaming Sarvam LLM answer deltas before final TTS synthesis
 - Barge-in simulation while AI playback is toggled on
 - Browser noise suppression toggle and stricter external-audio guard
 - Live logs, JSONL event logs, frame stats, metrics, and manual FAR/FRR labels
@@ -57,11 +58,15 @@ Use **careful** mode with external-audio guard for conversational testing. Accep
 - `speech_audio`: the final WAV preview
 - `audio_turn_ready`: provider-neutral WAV audio plus VAD metadata
 - `stt_result`: the raw STT result for the UI
-- `conversation_turn`: a clean user-turn payload for an LLM pipeline
+- `conversation_turn`: a clean transcript chunk
+- `semantic_wait`: semantic VAD is holding an incomplete user thought
+- `semantic_turn_ready`: the final merged user turn for an AI response
+- `assistant_delta`: streaming Sarvam answer text for immediate UI feedback
+- `assistant_response`: the final cleaned answer that is sent to TTS
 
 After STT, a provider-neutral turn filter rejects obvious non-user turns before LLM handoff, while still showing the raw `stt_result` for debugging. It drops empty transcripts, bracket-only labels such as `[background noise]`, filler-only turns such as `um`/`hmm`, and very low-confidence one-word outputs unless they are common short commands like `hello`, `yes`, `no`, or `stop`. If a real transcript contains inline bracket labels, the LLM-facing `conversation_turn.text` is cleaned before handoff, for example `hello [background music]` becomes `hello`. Rejections emit `conversation_turn_rejected` in the UI/logs.
 
-The VAD core stops at `audio_turn_ready`. The current ElevenLabs code is only an STT adapter used for testing; another STT provider can consume the same audio turn without changing acoustic VAD logic.
+The VAD core stops at `audio_turn_ready`. The current ElevenLabs code is only an STT adapter used for testing; another STT provider can consume the same audio turn without changing acoustic VAD logic. Semantic VAD is also provider-neutral: it works on cleaned text from any STT and does not depend on a specific language, STT, or TTS provider.
 
 Example WebSocket payload:
 

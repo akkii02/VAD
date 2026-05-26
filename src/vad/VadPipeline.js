@@ -197,14 +197,29 @@ class VadPipeline {
     const finalDecision = this.decisionFromScores(
       rawProbability, energyProbability, extracted, noiseStats, background
     );
+    const playbackBargeCandidate = Boolean(runtime.aiSpeaking) &&
+      finalDecision.probability >= this.config.bargeInThreshold &&
+      extracted.rms >= this.config.bargeInRms &&
+      extracted.peak >= this.config.bargeInPeak &&
+      noiseStats.snrDb >= this.config.bargeInSnrDb;
+    const fullDuplexBargeIn = Boolean(runtime.fullDuplexBargeIn || this.config.fullDuplexBargeIn);
+    const machineDecision = runtime.aiSpeaking && !fullDuplexBargeIn && !playbackBargeCandidate
+      ? {
+          ...finalDecision,
+          speechCandidate: false,
+          keepSpeech: false,
+          suppressed: true,
+          playbackSuppressed: true
+        }
+      : finalDecision;
 
     // State machine processing
-    const machineResult = this.machine.process(frame, finalDecision);
+    const machineResult = this.machine.process(frame, machineDecision);
 
     // Assemble stats
     const stats = {
       ...machineResult.stats,
-      probability: finalDecision.probability,
+      probability: machineDecision.probability,
       rawProbability,
       instantRawProbability: instantRawProbability,
       energyProbability,
@@ -214,11 +229,14 @@ class VadPipeline {
       spectralCentroid: extracted.spectralCentroid,
       spectralFlatness: extracted.spectralFlatness,
       bandEnergy: extracted.bandEnergy,
-      speech: finalDecision.speechCandidate,
-      keepSpeech: finalDecision.keepSpeech,
-      suppressed: finalDecision.suppressed,
-      guardedEnergyStart: finalDecision.guardedEnergyStart,
-      guardedEnergyKeep: finalDecision.guardedEnergyKeep,
+      speech: machineDecision.speechCandidate,
+      keepSpeech: machineDecision.keepSpeech,
+      suppressed: machineDecision.suppressed,
+      playbackSuppressed: Boolean(machineDecision.playbackSuppressed),
+      playbackBargeCandidate,
+      fullDuplexBargeIn,
+      guardedEnergyStart: machineDecision.guardedEnergyStart,
+      guardedEnergyKeep: machineDecision.guardedEnergyKeep,
       background,
       noise: noiseStats,
       snrDb: noiseStats.snrDb,

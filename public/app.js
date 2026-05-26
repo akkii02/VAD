@@ -46,6 +46,28 @@ const els = {
   sttStatus: document.getElementById('sttStatus'),
   sttLanguage: document.getElementById('sttLanguage'),
   transcriptText: document.getElementById('transcriptText'),
+  semanticRuleTab: document.getElementById('semanticRuleTab'),
+  semanticLlmTab: document.getElementById('semanticLlmTab'),
+  semanticRuleView: document.getElementById('semanticRuleView'),
+  semanticLlmView: document.getElementById('semanticLlmView'),
+  semanticRuleStatus: document.getElementById('semanticRuleStatus'),
+  semanticRuleDecision: document.getElementById('semanticRuleDecision'),
+  semanticRuleChunks: document.getElementById('semanticRuleChunks'),
+  semanticRuleHold: document.getElementById('semanticRuleHold'),
+  semanticRuleText: document.getElementById('semanticRuleText'),
+  semanticLlmStatus: document.getElementById('semanticLlmStatus'),
+  semanticLlmDecision: document.getElementById('semanticLlmDecision'),
+  semanticLlmProvider: document.getElementById('semanticLlmProvider'),
+  semanticLlmLatency: document.getElementById('semanticLlmLatency'),
+  semanticLlmText: document.getElementById('semanticLlmText'),
+  sarvamStatus: document.getElementById('sarvamStatus'),
+  sarvamModel: document.getElementById('sarvamModel'),
+  sarvamLatency: document.getElementById('sarvamLatency'),
+  assistantText: document.getElementById('assistantText'),
+  ttsStatus: document.getElementById('ttsStatus'),
+  ttsVoice: document.getElementById('ttsVoice'),
+  ttsLatency: document.getElementById('ttsLatency'),
+  assistantAudio: document.getElementById('assistantAudio'),
   diagModel: document.getElementById('diagModel'),
   diagMic: document.getElementById('diagMic'),
   diagSilence: document.getElementById('diagSilence'),
@@ -78,6 +100,7 @@ let audioContext;
 let stream;
 let node;
 let source;
+let assistantAudioUrl = '';
 
 const modePresets = {
   fast: { speechThreshold: 0.42, silenceThreshold: 0.3, minSilenceMs: 520 },
@@ -109,6 +132,34 @@ const tests = {
   transcript: false,
   micFrameCount: 0,
   noiseFrameThreshold: 30 // Need 30 non-speech frames to consider noise calibrated
+};
+
+const semanticUi = {
+  activeTab: 'rule',
+  rule: {
+    status: 'waiting',
+    decision: '-',
+    chunks: 0,
+    hold: '-',
+    text: '-'
+  },
+  llm: {
+    status: 'not configured',
+    decision: '-',
+    provider: '-',
+    latency: '-',
+    text: '-'
+  }
+};
+
+const assistantUi = {
+  sarvamStatus: 'waiting',
+  sarvamModel: '-',
+  sarvamLatency: '-',
+  text: '-',
+  ttsStatus: 'waiting',
+  ttsVoice: '-',
+  ttsLatency: '-'
 };
 
 function log(type, message, details) {
@@ -284,7 +335,100 @@ function connect() {
     if (msg.event === 'speech_audio') renderAudio(msg.wavBase64);
     if (msg.event === 'stt_result') renderTranscript(msg.transcript);
     if (msg.event === 'conversation_turn_rejected') log('TURN FILTER', msg.rejection?.filter?.reason || 'conversation turn rejected', msg.rejection);
-    if (msg.event === 'conversation_turn') log('TURN', msg.turn?.text || 'conversation turn ready', msg.turn);
+    if (msg.event === 'conversation_turn') {
+      renderSemanticRule({
+        status: 'chunk',
+        decision: 'received',
+        text: msg.turn?.text || '-'
+      });
+      log('TURN', msg.turn?.text || 'conversation turn ready', msg.turn);
+    }
+    if (msg.event === 'semantic_wait') {
+      renderSemanticRule({
+        status: 'waiting',
+        decision: msg.pending?.reason || '-',
+        chunks: msg.pending?.chunks || 0,
+        hold: msg.pending?.holdMs ? `${msg.pending.holdMs} ms` : '-',
+        text: msg.pending?.text || '-'
+      });
+      log('SEMANTIC WAIT', msg.pending?.reason || 'waiting', msg.pending);
+    }
+    if (msg.event === 'semantic_turn_ready') {
+      renderSemanticRule({
+        status: 'ready',
+        decision: msg.turn?.reason || '-',
+        chunks: msg.turn?.chunks || 0,
+        hold: '-',
+        text: msg.turn?.text || '-'
+      });
+      renderAssistant({
+        sarvamStatus: 'thinking',
+        sarvamModel: '-',
+        sarvamLatency: '-',
+        text: '-',
+        ttsStatus: 'waiting',
+        ttsVoice: '-',
+        ttsLatency: '-'
+      });
+      log('SEMANTIC READY', msg.turn?.text || 'semantic turn ready', msg.turn);
+    }
+    if (msg.event === 'semantic_llm_result') {
+      renderSemanticLlm({
+        status: msg.result?.status || '-',
+        decision: msg.result?.decision || '-',
+        provider: `${msg.result?.provider || '-'} / ${msg.result?.model || '-'}`,
+        latency: Number.isFinite(Number(msg.result?.latencyMs)) ? `${msg.result.latencyMs} ms` : '-',
+        text: msg.result?.text || '-'
+      });
+      log('SEMANTIC LLM', msg.result?.reason || 'llm semantic decision', msg.result);
+    }
+    if (msg.event === 'assistant_response') {
+      renderAssistant({
+        sarvamStatus: 'ready',
+        sarvamModel: msg.response?.model || '-',
+        sarvamLatency: Number.isFinite(Number(msg.response?.latencyMs)) ? `${msg.response.latencyMs} ms` : '-',
+        text: msg.response?.text || '-',
+        ttsStatus: 'synthesizing',
+        ttsVoice: '-',
+        ttsLatency: '-'
+      });
+      log('ASSISTANT', msg.response?.text || 'assistant response ready', msg.response);
+    }
+    if (msg.event === 'assistant_delta') {
+      renderAssistant({
+        sarvamStatus: 'streaming',
+        sarvamModel: msg.delta?.model || assistantUi.sarvamModel,
+        sarvamLatency: Number.isFinite(Number(msg.delta?.firstTokenMs)) ? `first ${msg.delta.firstTokenMs} ms` : assistantUi.sarvamLatency,
+        text: msg.delta?.text || assistantUi.text,
+        ttsStatus: 'waiting',
+        ttsVoice: '-',
+        ttsLatency: '-'
+      });
+    }
+    if (msg.event === 'assistant_audio') {
+      playAssistantAudio(msg.audio);
+    }
+    if (msg.event === 'assistant_error' || msg.event === 'assistant_skip') {
+      renderAssistant({
+        sarvamStatus: msg.event === 'assistant_error' ? 'error' : 'skipped',
+        text: msg.message || msg.reason || assistantUi.text
+      });
+      log(msg.event, msg.message || msg.reason || 'assistant pipeline notice', msg);
+    }
+    if (msg.event === 'assistant_cancelled') {
+      renderAssistant({
+        sarvamStatus: 'cancelled',
+        ttsStatus: 'cancelled'
+      });
+      log('ASSISTANT CANCELLED', msg.reason || 'assistant response cancelled', msg);
+    }
+    if (msg.event === 'tts_skip' || msg.event === 'tts_error') {
+      renderAssistant({
+        ttsStatus: msg.event === 'tts_error' ? 'error' : 'skipped',
+        ttsLatency: '-'
+      });
+      log(msg.event, msg.message || msg.reason || 'assistant pipeline notice', msg);
+    }
   };
 }
 
@@ -399,6 +543,17 @@ function resetDiagnosticsForRun() {
   setCheck(els.checkAudio, 'pending');
   setCheck(els.checkTranscript, 'pending');
   renderTranscript({ status: 'waiting', text: '-', languageCode: '-' });
+  renderSemanticRule({ status: 'waiting', decision: '-', chunks: 0, hold: '-', text: '-' });
+  renderSemanticLlm({ status: 'not configured', decision: '-', provider: '-', latency: '-', text: '-' });
+  renderAssistant({
+    sarvamStatus: 'waiting',
+    sarvamModel: '-',
+    sarvamLatency: '-',
+    text: '-',
+    ttsStatus: 'waiting',
+    ttsVoice: '-',
+    ttsLatency: '-'
+  });
   renderDiagnostics();
 }
 
@@ -452,6 +607,43 @@ function renderAudio(base64) {
   renderDiagnostics();
 }
 
+function playAssistantAudio(audio = {}) {
+  if (!audio.audioBase64) return;
+  if (assistantAudioUrl) {
+    URL.revokeObjectURL(assistantAudioUrl);
+    assistantAudioUrl = '';
+  }
+  const bytes = Uint8Array.from(atob(audio.audioBase64), (char) => char.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: audio.mimeType || 'audio/mpeg' }));
+  assistantAudioUrl = url;
+  els.assistantAudio.src = url;
+  els.assistantAudio.onplay = () => {
+    els.aiSpeaking.checked = true;
+    send({ type: 'ai_speaking', enabled: true });
+    renderDiagnostics();
+  };
+  els.assistantAudio.onended = els.assistantAudio.onerror = () => {
+    els.aiSpeaking.checked = false;
+    send({ type: 'ai_speaking', enabled: false });
+    renderDiagnostics();
+  };
+  renderAssistant({
+    ttsStatus: 'ready',
+    ttsVoice: audio.voiceId || '-',
+    ttsLatency: Number.isFinite(Number(audio.latencyMs)) ? `${audio.latencyMs} ms` : '-'
+  });
+  els.assistantAudio.play().catch((error) => {
+    renderAssistant({ ttsStatus: 'ready, tap play' });
+    log('TTS PLAYBACK', error.message, { assistantId: audio.assistantId });
+  });
+  log('TTS AUDIO', 'assistant audio ready', {
+    assistantId: audio.assistantId,
+    bytes: audio.bytes,
+    mimeType: audio.mimeType,
+    latencyMs: audio.latencyMs
+  });
+}
+
 function renderTranscript(transcript = {}) {
   const text = String(transcript.text || '').trim();
   const status = transcript.status || (text ? 'ready' : 'empty');
@@ -464,12 +656,52 @@ function renderTranscript(transcript = {}) {
   }
 }
 
+function setSemanticTab(tab) {
+  semanticUi.activeTab = tab;
+  const ruleActive = tab === 'rule';
+  els.semanticRuleTab.classList.toggle('active', ruleActive);
+  els.semanticLlmTab.classList.toggle('active', !ruleActive);
+  els.semanticRuleView.classList.toggle('active', ruleActive);
+  els.semanticLlmView.classList.toggle('active', !ruleActive);
+}
+
+function renderSemanticRule(update = {}) {
+  Object.assign(semanticUi.rule, update);
+  els.semanticRuleStatus.textContent = semanticUi.rule.status;
+  els.semanticRuleDecision.textContent = semanticUi.rule.decision;
+  els.semanticRuleChunks.textContent = semanticUi.rule.chunks;
+  els.semanticRuleHold.textContent = semanticUi.rule.hold;
+  els.semanticRuleText.textContent = semanticUi.rule.text || '-';
+}
+
+function renderSemanticLlm(update = {}) {
+  Object.assign(semanticUi.llm, update);
+  els.semanticLlmStatus.textContent = semanticUi.llm.status;
+  els.semanticLlmDecision.textContent = semanticUi.llm.decision;
+  els.semanticLlmProvider.textContent = semanticUi.llm.provider;
+  els.semanticLlmLatency.textContent = semanticUi.llm.latency;
+  els.semanticLlmText.textContent = semanticUi.llm.text || '-';
+}
+
+function renderAssistant(update = {}) {
+  Object.assign(assistantUi, update);
+  els.sarvamStatus.textContent = assistantUi.sarvamStatus;
+  els.sarvamModel.textContent = assistantUi.sarvamModel;
+  els.sarvamLatency.textContent = assistantUi.sarvamLatency;
+  els.assistantText.textContent = assistantUi.text || '-';
+  els.ttsStatus.textContent = assistantUi.ttsStatus;
+  els.ttsVoice.textContent = assistantUi.ttsVoice;
+  els.ttsLatency.textContent = assistantUi.ttsLatency;
+}
+
 // ── Event listeners ──
 els.connectBtn.addEventListener('click', connect);
 els.startBtn.addEventListener('click', startMic);
 els.stopBtn.addEventListener('click', stopMic);
 els.finalizeBtn.addEventListener('click', () => send({ type: 'force_finalize', reason: 'manual_finalize' }));
 els.resetBtn.addEventListener('click', () => { resetDiagnosticsForRun(); send({ type: 'reset' }); });
+els.semanticRuleTab.addEventListener('click', () => setSemanticTab('rule'));
+els.semanticLlmTab.addEventListener('click', () => setSemanticTab('llm'));
 els.externalAudioGuard.addEventListener('change', () => {
   if (els.externalAudioGuard.checked) {
     const preset = modePresets.external;
@@ -492,4 +724,8 @@ document.querySelectorAll('[data-label]').forEach((button) => {
 });
 
 connect();
+setSemanticTab('rule');
+renderSemanticRule();
+renderSemanticLlm();
+renderAssistant();
 renderDiagnostics();

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Conversation AI</title>
+    <link rel="stylesheet" href="/conversation.css">
+  </head>
+  <body>
+    <main class="conversationShell">
+      <section class="stage" aria-label="Realtime conversation">
+        <header class="stageHeader" aria-label="Connection status">
+          <h1>Conversation AI</h1>
+          <div class="connection" aria-live="polite">
+            <span id="connDot" class="dot"></span>
+            <span id="connText">Disconnected</span>
+          </div>
+        </header>
+
+        <div class="voiceSurface">
+          <div id="blob" class="voiceBlob" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <p id="statusText" class="statusText">Tap start and speak naturally.</p>
+          <p id="subStatusText" class="subStatusText">Sarvam answers, ElevenLabs plays the reply.</p>
+          <p id="liveText" class="liveText" aria-live="polite"></p>
+          <p id="latencyText" class="latencyText" aria-live="polite"></p>
+
+          <div class="controls">
+            <button id="startBtn" class="primaryBtn" type="button" disabled>Start</button>
+            <button id="stopBtn" type="button" disabled>Stop</button>
+            <button id="resetBtn" type="button" disabled>Reset</button>
+            <button id="replayBtn" type="button" hidden>Play reply</button>
+          </div>
+        </div>
+
+        <audio id="assistantAudio" preload="auto"></audio>
+      </section>
+
+      <aside class="sideLogPanel" aria-label="Session logs">
+        <div class="sideLogHeader">
+          <div>
+            <h2>Session Logs</h2>
+            <p id="summaryText">No turns yet.</p>
+          </div>
+          <button id="clearLogsBtn" type="button">Clear</button>
+        </div>
+
+        <div class="latencyGrid" aria-label="Average latency">
+          <div>
+            <span>Turns</span>
+            <strong id="avgTurns">0</strong>
+          </div>
+          <div>
+            <span>STT avg</span>
+            <strong id="avgStt">-</strong>
+          </div>
+          <div>
+            <span>First token</span>
+            <strong id="avgFirstToken">-</strong>
+          </div>
+          <div>
+            <span>LLM avg</span>
+            <strong id="avgLlm">-</strong>
+          </div>
+          <div>
+            <span>TTS avg</span>
+            <strong id="avgTts">-</strong>
+          </div>
+          <div>
+            <span>Total avg</span>
+            <strong id="avgTotal">-</strong>
+          </div>
+        </div>
+
+        <div id="sideLogs" class="sideLogs" aria-live="polite"></div>
+      </aside>
+    </main>
+
+    <script src="/conversation.js" defer></script>
+  </body>
+</html>

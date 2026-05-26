@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node src/server.js",
-    "check": "node --check src/server.js && node --check src/conversation/TurnFilter.js && node --check src/vad/VadPipeline.js && node --check src/vad/SileroModel.js && node --check src/vad/VadStateMachine.js && node --check src/vad/FeatureExtractor.js && node --check src/vad/BackgroundClassifier.js && node --check src/vad/NoiseFloorEstimator.js && node --check src/vad/BargeInDetector.js && node --check src/audio/AudioBuffer.js && node --check src/audio/audioUtils.js && node --check src/metrics/MetricsCollector.js && node --check src/metrics/FileLogger.js && node --check public/app.js"
+    "test:semantic-llm": "node test-custom-semantic.js",
+    "test:semantic-vad-endpoint": "node test-semantic-vad-endpoint.js",
+    "test:custom-llm": "node test-custom-llm.js",
+    "test:grok": "node test-grok.js",
+    "check": "node --check src/server.js && node --check src/ai/SarvamLlm.js && node --check src/tts/ElevenLabsTts.js && node --check src/tts/StreamingTtsChunker.js && node --check src/conversation/TurnFilter.js && node --check src/semantic/SemanticRules.js && node --check src/semantic/SemanticVad.js && node --check src/semantic/SemanticVadLlm.js && node --check src/semantic/SemanticTurnManager.js && node --check src/vad/VadPipeline.js && node --check src/vad/SileroModel.js && node --check src/vad/VadStateMachine.js && node --check src/vad/FeatureExtractor.js && node --check src/vad/BackgroundClassifier.js && node --check src/vad/NoiseFloorEstimator.js && node --check src/vad/BargeInDetector.js && node --check src/audio/AudioBuffer.js && node --check src/audio/audioUtils.js && node --check src/metrics/MetricsCollector.js && node --check src/metrics/FileLogger.js && node --check public/app.js && node --check public/conversation.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

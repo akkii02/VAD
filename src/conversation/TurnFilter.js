@@ -1,5 +1,5 @@
 const BRACKET_LABEL_RE = /^\s*\[[^\]]+\]\s*$/;
-const WORD_RE = /[\p{L}\p{N}]+/gu;
+const WORD_RE = /[\p{L}\p{M}\p{N}]+/gu;
 
 const FILLER_WORDS = new Set([
   'um',
@@ -15,9 +15,16 @@ const FILLER_WORDS = new Set([
   'uhh',
   'er',
   'erm',
+  '\u0909\u092e',
+  '\u0909\u092e\u094d',
+  '\u0909\u092e\u094d\u092e',
   'うーん',
   'うん',
   '嗯'
+]);
+
+const FILLER_COMPACT_WORDS = new Set([
+  '\u0909\u092e\u092e'
 ]);
 
 const SHORT_ALLOWLIST = new Set([
@@ -31,7 +38,9 @@ const SHORT_ALLOWLIST = new Set([
   'stop',
   'cancel',
   'thanks',
-  'wow'
+  'wow',
+  'ai',
+  'ml'
 ]);
 
 function removeBracketLabels(text) {
@@ -41,10 +50,19 @@ function removeBracketLabels(text) {
     .trim();
 }
 
+function removeTrailingFillers(text) {
+  let cleaned = String(text || '').trim();
+  const trailingFillerRe = /(?:^|\s)(um+|uh+|hmm+|hm+|mmm+|mm+|ah+|eh+|er+|erm+|huh+)[.!?…]*$/iu;
+  while (trailingFillerRe.test(cleaned)) {
+    cleaned = cleaned.replace(trailingFillerRe, '').replace(/\s+/g, ' ').trim();
+  }
+  return cleaned;
+}
+
 function normalizeText(text) {
   return String(text || '')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -60,13 +78,14 @@ function isBracketLabel(text) {
 function isFillerOnly(text) {
   const normalized = normalizeText(text);
   if (!normalized) return false;
+  if (FILLER_COMPACT_WORDS.has(normalized.replace(/\s+/g, ''))) return true;
   const words = normalized.split(' ');
   return words.length <= 2 && words.every((word) => FILLER_WORDS.has(word));
 }
 
-function shouldAcceptConversationTurn(transcript = {}, audioTurn = {}) {
+function shouldAcceptConversationTurn(transcript = {}, audioTurn = {}, options = {}) {
   const text = String(transcript.text || '').trim();
-  const cleanedText = removeBracketLabels(text);
+  const cleanedText = removeTrailingFillers(removeBracketLabels(text));
   const normalized = normalizeText(cleanedText);
   const confidence = Number(transcript.language_probability);
   const languageProbability = Number.isFinite(confidence) ? confidence : null;
@@ -91,15 +110,27 @@ function shouldAcceptConversationTurn(transcript = {}, audioTurn = {}) {
     return { accepted: false, reason: 'filler_only', cleanedText, words, languageProbability };
   }
 
-  if (words <= 1 && languageProbability !== null && languageProbability < 0.25 && !SHORT_ALLOWLIST.has(normalized)) {
+  if (words <= 3 && languageProbability !== null && languageProbability < 0.4 && !SHORT_ALLOWLIST.has(normalized) && !options.allowShortContinuation) {
+    return { accepted: false, reason: 'low_confidence_short_phrase', cleanedText, words, languageProbability };
+  }
+
+  if (words <= 3 && languageProbability !== null && languageProbability < 0.18 && !SHORT_ALLOWLIST.has(normalized)) {
+    return { accepted: false, reason: 'very_low_confidence_short_phrase', cleanedText, words, languageProbability };
+  }
+
+  if (words <= 1 && languageProbability !== null && languageProbability < 0.25 && !SHORT_ALLOWLIST.has(normalized) && !options.allowShortContinuation) {
     return { accepted: false, reason: 'low_confidence_short_turn', cleanedText, words, languageProbability };
   }
 
-  if (words <= 1 && speechMs < 300 && !SHORT_ALLOWLIST.has(normalized)) {
+  if (words <= 3 && languageProbability !== null && languageProbability < 0.25 && !SHORT_ALLOWLIST.has(normalized) && !options.allowShortContinuation) {
+    return { accepted: false, reason: 'low_confidence_short_phrase', cleanedText, words, languageProbability };
+  }
+
+  if (words <= 1 && speechMs < 300 && !SHORT_ALLOWLIST.has(normalized) && !options.allowShortContinuation) {
     return { accepted: false, reason: 'too_short_uncertain_turn', cleanedText, words, languageProbability };
   }
 
   return { accepted: true, reason: 'accepted', cleanedText, words, languageProbability };
 }
 
-module.exports = { shouldAcceptConversationTurn, normalizeText, removeBracketLabels };
+module.exports = { shouldAcceptConversationTurn, normalizeText, removeBracketLabels, removeTrailingFillers };
